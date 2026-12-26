@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ตุ๊กตุ๊กซิ่ง TukTuk Rush</title>
+<meta name="claude:search" content="เกมอาร์เคดขับรถตุ๊กตุ๊กมองจากด้านบน รับผู้โดยสารและส่งให้ทันเวลา ทำคอมโบจากการเฉียดรถและดริฟต์ บรรยากาศเมืองไทยยามค่ำ แนวคล้าย Crazy Taxi">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1b1635;--ink:#fff6e0;--hot:#ff4f8b;--go:#ffd23f;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:Mitr,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{position:relative;height:100%}
+canvas{width:100%;height:100%;display:block}
+#hud{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;font-size:18px;text-shadow:0 2px 0 #000;pointer-events:none}
+#msg{position:absolute;top:44px;width:100%;text-align:center;color:var(--go);text-shadow:0 2px 0 #000;pointer-events:none}
+#menu{position:absolute;inset:0;background:#1b1635ee;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+h1{font-size:clamp(34px,9vw,64px);margin:0;color:var(--go);text-shadow:4px 4px 0 var(--hot)}
+button{font:600 18px Mitr,sans-serif;border:0;border-radius:12px;background:var(--go);color:#1b1635;padding:12px 28px;cursor:pointer}
+.pad{position:absolute;bottom:14px;display:none;gap:10px}
+.pad button{width:76px;height:76px;padding:0;background:#fff6e0bb}
+.touch .pad{display:flex}
+.pad [data-k=b]{background:#ff4f8b}
+.pad:last-of-type{width:162px;flex-wrap:wrap;justify-content:flex-end}
+</style>
+<div id="wrap">
+<canvas id="c"></canvas>
+<div id="hud"><span id="t"></span><span>เลือด <meter id="hp" min="0" max="100" low="35" high="65" optimum="100" value="100" style="width:80px"></meter></span><span id="s"></span></div>
+<div id="msg"></div>
+<div class="pad" style="left:12px"><button data-k="l">ซ้าย</button><button data-k="r">ขวา</button></div>
+<div class="pad" style="right:12px"><button data-k="d">ดริฟต์</button><button data-k="v">ถอย</button><button data-k="b">เบรก</button></div>
+<div id="menu">
+<h1>ตุ๊กตุ๊กซิ่ง</h1>
+<p id="info">จอดในวงสีชมพูเพื่อรับผู้โดยสาร แล้วตามลูกศรเหลืองไปจอดส่งในวงสีเหลือง<br>เฉียดรถและดริฟต์เพื่อเพิ่มคอมโบ ปล่อยดริฟต์แล้วได้แรงพุ่ง<br>ชนแล้วเสียเลือด ส่งผู้โดยสารสำเร็จได้เลือดคืน รถช่วยเบรกให้ในวงรับส่ง</p>
+<p>คีย์บอร์ด: WASD หรือลูกศร, R เบรก, S หรือลูกศรลง ถอยหลัง, Space ดริฟต์, H บีบแตร<br>มือถือ: เร่งให้อัตโนมัติ</p>
+<button id="go">สตาร์ทเครื่อง</button>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const B=420,R=130,N=6,W=N*B+R;
+const K={};let touch=matchMedia('(pointer:coarse)').matches;
+if(touch)document.body.classList.add('touch');
+const map={ArrowUp:'u',KeyW:'u',ArrowDown:'v',KeyS:'v',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'d',KeyR:'b'};
+onkeydown=e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault()}if(e.code==='KeyH'){beep(330,.3);say('ปี๊นๆ!')}};
+onkeyup=e=>{if(map[e.code])K[map[e.code]]=0};
+document.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=()=>K[b.dataset.k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[b.dataset.k]=0});
+let ac;function beep(f,d){if(!ac)return;const o=ac.createOscillator(),v=ac.createGain();o.type='square';o.frequency.value=f;v.gain.value=.05;v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+const who=['พนักงานออฟฟิศ','นักท่องเที่ยว','ยูทูบเบอร์','คุณป้าตลาดนัด','คุณลุงรีบไปวัด'];
+const yell=['เร็วอีกพี่!','โค้งนี้ใจหาย!','สุดยอดดด!','ของหนูจะหล่น!'];
+let p,cars,boxes,fare,time,cash,combo,ct,trips,shake,run=false,msgT=0;
+function say(s){$('msg').textContent=s;msgT=1.8}
+function roadPoint(){const a=(Math.random()*(N+1)|0)*B+R/2,b=rnd(R,W-R);const o=pick([-38,38]);return Math.random()<.5?{x:a+o,y:b}:{x:b,y:a+o}}
+function newFare(){let q;do q=roadPoint();while(Math.hypot(q.x-p.x,q.y-p.y)<400||Math.hypot(q.x-p.x,q.y-p.y)>1100);fare={...q,on:false,name:pick(who)}}
+function newCar(){const h=Math.random()<.5,dir=pick([1,-1]),lane=(Math.random()*(N+1)|0)*B+R/2+dir*(h?30:-30);return{h,dir,lane,pos:rnd(0,W),v:rnd(90,170),c:pick(['#ff4f8b','#3ddc97','#4cc9f0','#f77f00']),near:0}}
+function reset(){p={x:3*B+R/2+30,y:3*B+R/2,a:-Math.PI/2,vx:0,vy:0,boost:0,drift:0,hp:100,inv:0,st:0};cars=Array.from({length:40},newCar);boxes=Array.from({length:90},()=>({...roadPoint(),vx:0,vy:0}));time=90;cash=0;combo=1;ct=0;trips=0;shake=0;newFare()}
+const inBlock=(x,y)=>x<0||y<0||x>W||y>W||(x%B>R&&y%B>R);
+function bump(n){combo=1;shake=.25;beep(90,.2);if(p.inv>0)return;p.hp-=n;p.inv=1.2}
+function addCombo(s){combo++;ct=4;say(s+' คอมโบ x'+combo);beep(440+combo*40,.1)}
+function update(dt){
+time-=dt;if(time<=0)return end();
+msgT-=dt;if(msgT<0)$('msg').textContent='';
+ct-=dt;if(ct<0)combo=1;shake=Math.max(0,shake-dt);
+let fx=Math.cos(p.a),fy=Math.sin(p.a),f=p.vx*fx+p.vy*fy,s=-p.vx*fy+p.vy*fx;
+if(K.b)f=Math.sign(f)*Math.max(0,Math.abs(f)-900*dt);else if(K.v)f=f>0?Math.max(0,f-900*dt):f-250*dt;else if(K.u||touch)f+=380*dt;
+const max=p.boost>0?480:330;p.inv-=dt;if(Math.hypot(fare.x-p.x,fare.y-p.y)<70)f*=Math.exp(-4*dt);f=Math.max(-130,Math.min(max,f*(1-.35*dt)));
+if(p.boost>0){p.boost-=dt;f+=500*dt}
+const turn=(K.r?1:0)-(K.l?1:0);
+p.st+=(turn-p.st)*Math.min(1,dt*10);p.a+=p.st*(K.d?3.4:2.4)*dt*Math.max(-1,Math.min(1,f/70));
+if(!turn&&!K.d&&f>60){const q=Math.round(p.a/(Math.PI/2))*Math.PI/2;if(Math.abs(q-p.a)<.35)p.a+=(q-p.a)*Math.min(1,dt*3)}
+s*=Math.exp(-(K.d?2.5:14)*dt);
+if(K.d&&turn&&f>180)p.drift+=dt;else{if(p.drift>.45){p.boost=.9;addCombo('ดริฟต์พุ่ง!')}p.drift=0}
+p.vx=fx*f-fy*s;p.vy=fy*f+fx*s;
+const nx=p.x+p.vx*dt,ny=p.y+p.vy*dt;
+const hit=(x,y)=>[[14,0],[-14,0],[0,14],[0,-14]].some(([a,b])=>inBlock(x+a,y+b));
+if(!hit(nx,p.y))p.x=nx;else{if(Math.abs(p.vx)>220)bump(8);p.vx*=-.3}
+if(!hit(p.x,ny))p.y=ny;else{if(Math.abs(p.vy)>220)bump(8);p.vy*=-.3}
+const sp=Math.hypot(p.vx,p.vy);
+for(const c of cars){c.pos=(c.pos+c.v*c.dir*dt+W)%W;c.x=c.h?c.pos:c.lane;c.y=c.h?c.lane:c.pos;
+const d=Math.hypot(c.x-p.x,c.y-p.y);
+if(d<32){const ux=(p.x-c.x)/(d||1),uy=(p.y-c.y)/(d||1);if(!c.hit)bump(15);c.hit=1;c.near=0;p.vx=ux*170;p.vy=uy*170}
+else{if(d<58&&sp>220&&!c.hit)c.near=1;if(d>75){if(c.near)addCombo('เฉียด!');c.near=0;c.hit=0}}}
+for(const b of boxes){if(Math.hypot(b.x-p.x,b.y-p.y)<24&&sp>40){b.vx=p.vx*1.3+rnd(-90,90);b.vy=p.vy*1.3+rnd(-90,90);beep(160,.05)}b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.94;b.vy*=.94}
+if(Math.hypot(fare.x-p.x,fare.y-p.y)<65&&sp<140){
+if(!fare.on){const from={x:p.x,y:p.y};newFare();fare.on=true;fare.dist=Math.hypot(fare.x-from.x,fare.y-from.y);fare.left=fare.dist/150+8;say(fare.name+' ขึ้นรถแล้ว ไปเลย!');beep(660,.2)}
+else{const pay=Math.round((35+fare.dist/10+Math.max(0,fare.left)*5)*(1+(combo-1)*.2));cash+=pay;trips++;time+=12;p.hp=Math.min(100,p.hp+20);say('ส่งถึงแล้ว +฿'+pay+' และเวลา +12 วิ');beep(880,.35);newFare()}}
+if(fare.on){fare.left-=dt;if(fare.left<0){say('ช้าไป! ผู้โดยสารลงแล้ว');combo=1;newFare()}else if(sp>310&&msgT<0)say(pick(yell))}
+$('hp').value=p.hp;if(p.hp<=0)end();
+}
+function draw(){
+const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;
+if(cv.width!==(w*d|0)||cv.height!==(h*d|0)){cv.width=w*d;cv.height=h*d}
+g.setTransform(d,0,0,d,0,0);g.fillStyle='#3b3855';g.fillRect(0,0,w,h);
+const z=Math.max(.6,Math.min(1,w/800));
+g.translate(w/2+rnd(-8,8)*shake*4,h/2);g.scale(z,z);g.translate(-p.x-p.vx*.25,-p.y-p.vy*.25);
+g.strokeStyle='#fff6e055';g.lineWidth=3;g.setLineDash([22,22]);
+for(let i=0;i<=N;i++){const a=i*B+R/2;g.beginPath();g.moveTo(0,a);g.lineTo(W,a);g.moveTo(a,0);g.lineTo(a,W);g.stroke()}
+g.setLineDash([]);g.textAlign='center';g.textBaseline='middle';
+const names=['ตลาดนัด','ออฟฟิศ','สตรีทฟู้ด','วัด','ห้าง','ร้านชำ'];
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=i*B+R,y=j*B+R,s=B-R,k=(i*3+j*5)%6;
+g.fillStyle='#d9a05b';g.fillRect(x,y,s,s);g.fillStyle=['#7b4fa3','#2f6f8f','#b8425f','#c9822b','#35806a','#595aa8'][k];g.fillRect(x+14,y+14,s-28,s-28);
+g.fillStyle='#fff6e0';g.font='600 30px Mitr';g.fillText(names[k],x+s/2,y+s/2)}
+g.fillStyle='#c68b4e';for(const b of boxes)g.fillRect(b.x-7,b.y-7,14,14);
+for(const c of cars){g.fillStyle=c.c;const a=c.h?46:24,b=c.h?24:46;g.fillRect(c.x-a/2,c.y-b/2,a,b)}
+const col=fare.on?'#ffd23f':'#ff4f8b';
+g.strokeStyle=col;g.lineWidth=7;g.beginPath();g.arc(fare.x,fare.y,46+Math.sin(time*6)*4,0,7);g.stroke();
+g.fillStyle=col;g.font='600 18px Mitr';g.fillText(fare.on?'ส่งตรงนี้':fare.name,fare.x,fare.y-66);
+if(!fare.on){g.beginPath();g.arc(fare.x,fare.y,10,0,7);g.fill()}
+g.save();g.translate(p.x,p.y);g.rotate(p.a);
+if(p.boost>0){g.fillStyle='#ff9f1c';g.fillRect(-38-rnd(0,10),-6,18,12)}
+g.fillStyle='#000';g.fillRect(-20,-17,11,6);g.fillRect(-20,11,11,6);g.fillRect(13,-3,11,6);
+g.fillStyle='#1769d1';g.fillRect(-21,-13,34,26);g.fillRect(13,-7,9,14);
+g.fillStyle='#ffd23f';g.fillRect(-15,-11,22,22);
+if(K.b){g.fillStyle='#ff1f3d';g.fillRect(-25,-12,5,7);g.fillRect(-25,5,5,7)}
+if(fare.on){g.fillStyle='#ff4f8b';g.beginPath();g.arc(-9,0,6,0,7);g.fill()}
+g.restore();
+g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(fare.y-p.y,fare.x-p.x));
+g.fillStyle=col;g.strokeStyle='#000';g.lineWidth=3;g.beginPath();g.moveTo(105,0);g.lineTo(72,-22);g.lineTo(72,-9);g.lineTo(46,-9);g.lineTo(46,9);g.lineTo(72,9);g.lineTo(72,22);g.closePath();g.fill();g.stroke();g.restore();
+$('t').textContent='เวลา '+Math.ceil(Math.max(0,time))+(fare.on?' | ผู้โดยสาร '+Math.ceil(fare.left):'');
+$('s').textContent='฿'+cash+(combo>1?' x'+combo:'');
+}
+function end(){run=false;let best=0;try{best=+localStorage.tukbest||0;if(cash>best)localStorage.tukbest=cash}catch(e){}
+$('info').textContent=(p.hp<=0?'รถพังแล้ว!':'หมดเวลา!')+' ได้เงิน ฿'+cash+' ส่ง '+trips+' เที่ยว สถิติสูงสุด ฿'+Math.max(best,cash);$('go').textContent='ขับอีกรอบ';$('menu').style.display='flex'}
+let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(run)update(dt);draw();requestAnimationFrame(loop)}
+$('go').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}for(const k in K)K[k]=0;reset();$('hp').value=100;run=true;$('menu').style.display='none';$('go').blur()};
+reset();requestAnimationFrame(loop);
+</script>
+
+</body></html>
