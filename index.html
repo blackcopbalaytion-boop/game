@@ -17,6 +17,7 @@ button{font:600 18px Mitr,sans-serif;border:0;border-radius:12px;background:var(
 .pad{position:absolute;bottom:14px;display:none;gap:10px}
 .pad button{width:76px;height:76px;padding:0;background:#fff6e0bb}
 .touch .pad{display:flex}
+#how{position:absolute;inset:0;z-index:2;background:#1b1635;overflow:auto;display:none;padding:20px}
 .pad [data-k=b]{background:#ff4f8b}
 .pad:last-of-type{width:162px;flex-wrap:wrap;justify-content:flex-end}
 </style>
@@ -24,6 +25,7 @@ button{font:600 18px Mitr,sans-serif;border:0;border-radius:12px;background:var(
 <canvas id="c"></canvas>
 <div id="hud"><span id="t"></span><span>เลือด <meter id="hp" min="0" max="100" low="35" high="65" optimum="100" value="100" style="width:80px"></meter></span><span id="s"></span></div>
 <div id="msg"></div>
+<button id="mu" style="position:absolute;top:40px;right:12px;padding:4px 10px;font-size:14px">เพลง: เปิด</button>
 <div class="pad" style="left:12px"><button data-k="l">ซ้าย</button><button data-k="r">ขวา</button></div>
 <div class="pad" style="right:12px"><button data-k="d">ดริฟต์</button><button data-k="v">ถอย</button><button data-k="b">เบรก</button></div>
 <div id="menu">
@@ -31,7 +33,23 @@ button{font:600 18px Mitr,sans-serif;border:0;border-radius:12px;background:var(
 <p id="info">จอดในวงสีชมพูเพื่อรับผู้โดยสาร แล้วตามลูกศรเหลืองไปจอดส่งในวงสีเหลือง<br>เฉียดรถและดริฟต์เพื่อเพิ่มคอมโบ ปล่อยดริฟต์แล้วได้แรงพุ่ง<br>ชนแล้วเสียเลือด ส่งผู้โดยสารสำเร็จได้เลือดคืน รถช่วยเบรกให้ในวงรับส่ง</p>
 <p>คีย์บอร์ด: WASD หรือลูกศร, R เบรก, S หรือลูกศรลง ถอยหลัง, Space ดริฟต์, H บีบแตร<br>มือถือ: เร่งให้อัตโนมัติ</p>
 <button id="go">สตาร์ทเครื่อง</button>
+<button id="open" style="margin-top:10px;background:#fff6e0">วิธีเล่น</button>
 </div>
+<div id="how"><div style="max-width:460px;margin:auto">
+<h2>วิธีเล่น</h2>
+<ol style="line-height:1.7">
+<li>ตามลูกศรสีชมพูไปหาผู้โดยสาร แล้วชะลอในวงเพื่อรับ</li>
+<li>ตามลูกศรสีเหลืองไปส่งให้ทันเวลาของผู้โดยสาร</li>
+<li>ส่งสำเร็จได้เงิน เวลา +12 วินาที และเลือด +20</li>
+<li>เฉียดรถด้วยความเร็วหรือดริฟต์ เพื่อเพิ่มคอมโบและค่าโดยสาร</li>
+<li>ชนรถหรือกำแพงแรงๆ จะเสียเลือด เลือดหมดหรือเวลาหมดคือจบเกม</li>
+</ol>
+<h3>คีย์บอร์ด</h3>
+<p>W หรือลูกศรขึ้น: เร่ง<br>A / D หรือลูกศรซ้ายขวา: เลี้ยว<br>R: เบรก<br>S หรือลูกศรลง: ถอยหลัง<br>Space ค้างตอนเลี้ยว: ดริฟต์ (ปล่อยแล้วพุ่ง)<br>H: บีบแตร</p>
+<h3>มือถือ</h3>
+<p>รถเร่งให้เอง ใช้ปุ่มซ้าย ขวา เบรก ถอย และดริฟต์</p>
+<button id="close">กลับ</button>
+</div></div>
 </div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
@@ -120,7 +138,16 @@ $('s').textContent='฿'+cash+(combo>1?' x'+combo:'');
 function end(){run=false;let best=0;try{best=+localStorage.tukbest||0;if(cash>best)localStorage.tukbest=cash}catch(e){}
 $('info').textContent=(p.hp<=0?'รถพังแล้ว!':'หมดเวลา!')+' ได้เงิน ฿'+cash+' ส่ง '+trips+' เที่ยว สถิติสูงสุด ฿'+Math.max(best,cash);$('go').textContent='ขับอีกรอบ';$('menu').style.display='flex'}
 let last=0;function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(run)update(dt);draw();requestAnimationFrame(loop)}
-$('go').onclick=()=>{try{ac=ac||new AudioContext()}catch(e){}for(const k in K)K[k]=0;reset();$('hp').value=100;run=true;$('menu').style.display='none';$('go').blur()};
+let music=true,step=0;
+function note(n,d,type,vol){const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=440*Math.pow(2,(n-69)/12);v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}
+const roots=[45,41,43,40],tune=[69,0,72,74,76,0,74,72,69,0,65,69,72,0,69,0,67,0,71,74,79,0,76,74,71,0,68,71,76,74,71,68];
+setInterval(()=>{if(!run||!music||!ac)return;const i=step++%32,r=roots[i>>3];
+if(i%2===0)note(r+(i%4?7:0),.18,'triangle',.12);else{note(r+19,.08,'square',.018);note(r+24,.08,'square',.018)}
+if(tune[i])note(tune[i],.14,'sawtooth',.025);if(i%4===2)note(100,.03,'square',.015)},160);
+$('mu').onclick=()=>{music=!music;$('mu').textContent='เพลง: '+(music?'เปิด':'ปิด');$('mu').blur()};
+$('open').onclick=()=>$('how').style.display='block';
+$('close').onclick=()=>$('how').style.display='none';
+$('go').onclick=()=>{try{ac=ac||new AudioContext();ac.resume();step=0}catch(e){}for(const k in K)K[k]=0;reset();$('hp').value=100;run=true;$('menu').style.display='none';$('go').blur()};
 reset();requestAnimationFrame(loop);
 </script>
 
